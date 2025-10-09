@@ -6,4 +6,5 @@ export default defineConfig({
   plugins: [react(),
     tailwindcss(),
   ],
+  base: 'Weather_App'
 })

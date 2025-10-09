@@ -1,4 +1,23 @@
 import { useState } from 'react';
+import axios from "axios";
+
+const apiClient = axios.create({
+  baseURL: "https://api.openweathermap.org/data/2.5",
+  timeout: 5000,
+});
+
+apiClient.interceptors.response.use(null, async (error) => {
+  const config = error.config;
+
+  if(!error.response && config && !config.__isRetryRequest) {
+    config.__isRetryRequest = true;
+    console.log("Network error, retrying request...");
+    return apiClient(config); 
+  }
+
+  return Promise.reject(error);
+});
+
 
 function App() {
   const [city, setCity] = useState('');
@@ -20,17 +39,28 @@ function App() {
     setWeatherData(null); 
 
     try {
-      const response = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${API_KEY}&units=metric`);
-      
-      if (!response.ok) {
-        throw new Error('City not found. Please try again.');
-      }
+      const response = await apiClient.get(`/weather`,{
+        params: {
+          q : city,
+          appid: API_KEY,
+          units: 'metric',
+        },
+      });
 
-      const data = await response.json();
-      setWeatherData(data);
+      
+      // if (!response.ok) {
+      //   throw new Error('City not found. Please try again.');
+      // }
+
+      // const data = await response.json();
+      setWeatherData(response.data);
     } catch (err) {
       setWeatherData(null);
-      setError(err.message);
+      setError(
+        err.response?.data?.message
+        ? `Error: ${err.response.data.message}`
+        : err.message
+      );
     } finally {
       setIsLoading(false);
     }
@@ -40,11 +70,11 @@ function App() {
     setCity(e.target.value);
   };
 
-  const handleKeyPress = (e) => {
-    if (e.key === 'Enter') {
-      getWeather();
-    }
-  };
+  const handleKeyDown = (e) => {
+  if (e.key === 'Enter') {
+    getWeather();
+  }
+};
 
   return (
     <div className="bg-gray-200 flex items-center justify-center min-h-screen">
@@ -57,7 +87,7 @@ function App() {
             className="w-full px-4 py-2 border rounded-l-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             value={city}
             onChange={handleInputChange}
-            onKeyPress={handleKeyPress}
+            onKeyDown={handleKeyDown}
           />
           <button
             className="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-r-md"
